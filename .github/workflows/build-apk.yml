@@ -59,10 +59,25 @@ jobs:
       - name: Build debug APK
         run: bash gradlew :app:assembleDebug --stacktrace --max-workers=2 -Dorg.gradle.jvmargs=-Xmx3g
 
+      - name: Verify APK has no high-risk service declarations
+        shell: bash
+        run: |
+          APK=$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)
+          apkanalyzer manifest print "$APK" > apk-manifest.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse('apk-manifest.xml').getroot()
+          blocked = ('BIND_ACCESSIBILITY_SERVICE', 'BIND_NOTIFICATION_LISTENER_SERVICE', 'READ_SMS', 'RECEIVE_SMS', 'android.accessibilityservice.AccessibilityService')
+          for element in root.iter():
+              for value in element.attrib.values():
+                  assert not any(item in value for item in blocked), value
+          print('Verified: no Accessibility, notification listener, or SMS declarations')
+          PY
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: dictate-keyboard-debug
+          name: dictate-keyboard-no-accessibility
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
