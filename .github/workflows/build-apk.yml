@@ -1,0 +1,64 @@
+name: Build debug APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android build tools
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, subprocess, tomllib
+          versions = tomllib.loads(pathlib.Path('gradle/tools.versions.toml').read_text())['versions']
+          props = dict(line.split('=', 1) for line in pathlib.Path('gradle.properties').read_text().splitlines() if '=' in line and not line.startswith('#'))
+          subprocess.run(['sdkmanager', 'platforms;android-' + props['projectCompileSdk'], 'build-tools;' + versions['buildTools'], 'ndk;' + versions['ndk'], 'cmake;' + versions['cmake']], check=True)
+          PY
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Cache native libraries
+        id: native
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/libs/*.jar
+            app/src/main/jniLibs
+          key: native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/fetch-sherpa-onnx.sh', 'tools/bergamot/**', 'gradle/tools.versions.toml') }}
+
+      - name: Fetch speech recognition libraries
+        if: steps.native.outputs.cache-hit != 'true'
+        run: bash tools/fetch-sherpa-onnx.sh
+
+      - name: Build offline translation library
+        if: steps.native.outputs.cache-hit != 'true'
+        run: bash tools/bergamot/build-android.sh arm64-v8a
+
+      - name: Build debug APK
+        run: bash gradlew :app:assembleDebug --stacktrace --max-workers=2 -Dorg.gradle.jvmargs=-Xmx3g
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: dictate-keyboard-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
