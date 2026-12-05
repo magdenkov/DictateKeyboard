@@ -401,5 +401,10 @@ object SettingsSearchIndex {
         SettingsSearchEntry(R.string.pref__spelling__use_contacts__label, R.string.settings__typing__title, Routes.Settings.Typing, anchor = "pref__spelling__use_contacts__label"),
         SettingsSearchEntry(R.string.pref__spelling__use_udm_entries__label, R.string.settings__typing__title, Routes.Settings.Typing, anchor = "pref__spelling__use_udm_entries__label"),
         SettingsSearchEntry(R.string.settings__dictionary__title, R.string.settings__typing__title, Routes.Settings.Typing, anchor = "settings__dictionary__title"),
-    )
+    ).filterNot {
+        // This fork omits the accessibility service and floating-button settings.
+        it.route == Routes.Settings.DictateFloatingButton ||
+            it.route == Routes.Settings.DictateFloatingButtonApps ||
+            it.titleRes == R.string.dictate__floating_button_enable_title
+    }
 }
