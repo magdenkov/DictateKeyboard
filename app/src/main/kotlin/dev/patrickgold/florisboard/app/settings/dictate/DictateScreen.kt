@@ -252,14 +252,6 @@ fun DictateScreen() = FlorisScreen {
             onClick = { navController.navigate(Routes.Settings.DictateOutput) },
         )
 
-        // The floating button keeps its own screen (issue #88).
-        Preference(
-            icon = Icons.Default.Adjust,
-            modifier = Modifier.settingsSearchAnchor("dictate__floating_button_enable_title"),
-            title = stringRes(R.string.dictate__floating_button_enable_title),
-            summary = stringRes(R.string.dictate__floating_button_enable_summary),
-            onClick = { navController.navigate(Routes.Settings.DictateFloatingButton) },
-        )
 
         Preference(
             icon = Icons.Default.Watch,
